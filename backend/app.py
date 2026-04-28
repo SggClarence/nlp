@@ -1,12 +1,10 @@
 import os
 import sys
 import uuid
+import threading
 from flask import Flask, request, jsonify
 from flask_socketio import SocketIO, emit
 from flask_cors import CORS
-import eventlet
-
-eventlet.monkey_patch()
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -15,7 +13,7 @@ from similarity import SimilarityCalculator
 
 app = Flask(__name__)
 CORS(app)
-socketio = SocketIO(app, cors_allowed_origins="*", async_mode='eventlet')
+socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UPLOADS_DIR = os.path.join(BASE_DIR, 'uploads')
@@ -143,7 +141,9 @@ def train_model():
                 'session_id': session_id
             }, room=session_id)
     
-    socketio.start_background_task(training_task)
+    thread = threading.Thread(target=training_task)
+    thread.daemon = True
+    thread.start()
     
     return jsonify({
         'status': 'started',
@@ -270,8 +270,12 @@ def load_saved_model():
         }), 400
 
 if __name__ == '__main__':
-    print("正在启动 NLP 服务器...")
+    print("========================================")
+    print("  NLP 自然语言理解系统 - 服务器启动")
+    print("========================================")
     print(f"上传目录: {UPLOADS_DIR}")
     print(f"模型目录: {MODELS_DIR}")
     print("服务器地址: http://localhost:5000")
-    socketio.run(app, host='0.0.0.0', port=5000, debug=True)
+    print("前端页面: frontend/index.html")
+    print("========================================")
+    socketio.run(app, host='0.0.0.0', port=5000, debug=True, allow_unsafe_werkzeug=True)
