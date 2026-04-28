@@ -38,7 +38,8 @@ class SimilarityCalculator:
         if norm1 == 0 or norm2 == 0:
             return 0.0
         
-        return dot_product / (norm1 * norm2)
+        result = dot_product / (norm1 * norm2)
+        return float(result)
     
     def calculate_word2vec_similarity(self, sentence1, sentence2):
         words1 = self._preprocess_text(sentence1)
@@ -59,7 +60,7 @@ class SimilarityCalculator:
         intersection = words1.intersection(words2)
         union = words1.union(words2)
         
-        return len(intersection) / len(union)
+        return float(len(intersection) / len(union))
     
     def calculate_tfidf_similarity(self, sentence1, sentence2):
         words1 = self._preprocess_text(sentence1)
@@ -78,14 +79,27 @@ class SimilarityCalculator:
             for word in all_words:
                 tf = word_counts.get(word, 0) / total_words if total_words > 0 else 0
                 idf = 1.0
-                vector.append(tf * idf)
+                vector.append(float(tf * idf))
             
-            return np.array(vector)
+            return vector
         
         vec1 = get_tfidf_vector(words1, all_words)
         vec2 = get_tfidf_vector(words2, all_words)
         
-        return self.cosine_similarity(vec1, vec2)
+        def simple_cosine(v1, v2):
+            if not v1 or not v2:
+                return 0.0
+            
+            dot = sum(a * b for a, b in zip(v1, v2))
+            norm1 = math.sqrt(sum(a * a for a in v1))
+            norm2 = math.sqrt(sum(a * a for a in v2))
+            
+            if norm1 == 0 or norm2 == 0:
+                return 0.0
+            
+            return dot / (norm1 * norm2)
+        
+        return float(simple_cosine(vec1, vec2))
     
     def calculate_combined_similarity(self, sentence1, sentence2):
         jaccard = self.calculate_jaccard_similarity(sentence1, sentence2)
@@ -97,7 +111,7 @@ class SimilarityCalculator:
         else:
             combined = 0.4 * jaccard + 0.6 * tfidf
         
-        return combined
+        return float(combined)
     
     def extract_keywords(self, sentence, topn=5):
         words = self._preprocess_text(sentence)
@@ -110,11 +124,8 @@ class SimilarityCalculator:
         
         keywords = []
         for word, count in word_counts.items():
-            tf = count / total_words
-            if self.model and word in self.model.wv:
-                keywords.append((word, tf))
-            else:
-                keywords.append((word, tf))
+            tf = float(count / total_words)
+            keywords.append((word, tf))
         
         keywords.sort(key=lambda x: x[1], reverse=True)
         return keywords[:topn]
@@ -129,7 +140,7 @@ class SimilarityCalculator:
             results.append({
                 'index': idx,
                 'sentence': sentence,
-                'similarity': round(similarity, 4),
+                'similarity': float(round(similarity, 4)),
                 'keywords': [kw[0] for kw in keywords]
             })
         
@@ -149,10 +160,10 @@ class SimilarityCalculator:
         common_keywords = set([kw[0] for kw in keywords1]) & set([kw[0] for kw in keywords2])
         
         return {
-            'word2vec_similarity': round(word2vec_sim, 4) if word2vec_sim is not None else None,
-            'jaccard_similarity': round(jaccard_sim, 4),
-            'tfidf_similarity': round(tfidf_sim, 4),
-            'combined_similarity': round(combined_sim, 4),
+            'word2vec_similarity': float(round(word2vec_sim, 4)) if word2vec_sim is not None else None,
+            'jaccard_similarity': float(round(jaccard_sim, 4)),
+            'tfidf_similarity': float(round(tfidf_sim, 4)),
+            'combined_similarity': float(round(combined_sim, 4)),
             'keywords1': [kw[0] for kw in keywords1],
             'keywords2': [kw[0] for kw in keywords2],
             'common_keywords': list(common_keywords)
