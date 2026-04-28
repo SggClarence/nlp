@@ -17,11 +17,11 @@ echo [OK] Python已就绪
 
 echo.
 echo [2/3] 安装依赖包...
-pip install -r backend\requirements.txt -q
+pip install flask flask-socketio python-socketio gensim jieba numpy flask-cors simple-websocket -q
 if errorlevel 1 (
-    echo [警告] 部分依赖安装可能失败，请手动运行: pip install -r backend\requirements.txt
+    echo [警告] 部分依赖安装可能失败，请手动检查
 )
-echo [OK] 依赖安装完成
+echo [OK] 依赖检查完成
 
 echo.
 echo [3/3] 启动后端服务器...
@@ -29,7 +29,7 @@ echo.
 echo ========================================
 echo   服务器启动中...
 echo   访问地址: http://localhost:5000
-echo   前端页面: frontend\index.html
+echo   前端页面: 请用浏览器打开 frontend\index.html
 echo ========================================
 echo.
 
