@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NLP自然语言理解系统 - 词向量训练与相似度匹配</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>NLP自然语言理解系统</h1>
+            <p class="subtitle">Word2Vec词向量训练 + 句子相似度计算 + 关键词匹配</p>
+        </header>
+
+        <div class="model-status">
+            <span id="model-status-icon" class="status-icon offline"></span>
+            <span id="model-status-text">模型状态: 未加载</span>
+            <span id="model-vocab"></span>
+            <button id="load-model-btn" class="btn btn-small">加载已保存模型</button>
+        </div>
+
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="train">模型训练</button>
+            <button class="tab-btn" data-tab="compare">句子比较</button>
+            <button class="tab-btn" data-tab="similarity">相似度查询</button>
+            <button class="tab-btn" data-tab="keywords">关键词提取</button>
+            <button class="tab-btn" data-tab="words">相似词查询</button>
+        </div>
+
+        <div class="tab-content">
+            <div id="train-tab" class="tab-pane active">
+                <div class="section">
+                    <h2>1. 上传训练文件</h2>
+                    <div id="dropzone" class="dropzone">
+                        <div class="dropzone-content">
+                            <p>拖拽 txt 文件到此处或点击选择文件</p>
+                            <p class="hint">支持上传多个 txt 文件，文件内容为每行一个句子</p>
+                        </div>
+                        <input type="file" id="file-input" multiple accept=".txt" style="display: none;">
+                    </div>
+                    
+                    <div id="file-list" class="file-list"></div>
+                    
+                    <div class="training-params">
+                        <h3>训练参数</h3>
+                        <div class="param-row">
+                            <label>词向量维度:</label>
+                            <input type="number" id="vector-size" value="100" min="50" max="300">
+                        </div>
+                        <div class="param-row">
+                            <label>窗口大小:</label>
+                            <input type="number" id="window-size" value="5" min="3" max="10">
+                        </div>
+                        <div class="param-row">
+                            <label>最小词频:</label>
+                            <input type="number" id="min-count" value="1" min="1" max="10">
+                        </div>
+                    </div>
+                    
+                    <button id="start-train-btn" class="btn btn-primary" disabled>开始训练</button>
+                </div>
+
+                <div class="section">
+                    <h2>训练日志</h2>
+                    <div id="log-container" class="log-container">
+                        <div id="log-content" class="log-content"></div>
+                    </div>
+                    <button id="clear-log-btn" class="btn btn-small">清空日志</button>
+                </div>
+            </div>
+
+            <div id="compare-tab" class="tab-pane">
+                <div class="section">
+                    <h2>两句话相似度比较</h2>
+                    <div class="input-group">
+                        <div class="input-row">
+                            <label>句子 1:</label>
+                            <textarea id="sentence1" placeholder="请输入第一句话..." rows="3"></textarea>
+                        </div>
+                        <div class="input-row">
+                            <label>句子 2:</label>
+                            <textarea id="sentence2" placeholder="请输入第二句话..." rows="3"></textarea>
+                        </div>
+                    </div>
+                    <button id="compare-btn" class="btn btn-primary">计算相似度</button>
+                    
+                    <div id="compare-result" class="result-container" style="display: none;">
+                        <h3>相似度结果</h3>
+                        <div class="similarity-scores">
+                            <div class="score-item">
+                                <span class="label">综合相似度:</span>
+                                <span id="combined-score" class="score score-high">0.00</span>
+                            </div>
+                            <div class="score-item">
+                                <span class="label">Word2Vec相似度:</span>
+                                <span id="word2vec-score" class="score">0.00</span>
+                            </div>
+                            <div class="score-item">
+                                <span class="label">Jaccard相似度:</span>
+                                <span id="jaccard-score" class="score">0.00</span>
+                            </div>
+                            <div class="score-item">
+                                <span class="label">TF-IDF相似度:</span>
+                                <span id="tfidf-score" class="score">0.00</span>
+                            </div>
+                        </div>
+                        
+                        <div class="keywords-result">
+                            <div class="keyword-box">
+                                <h4>句子1关键词:</h4>
+                                <div id="keywords1" class="keyword-tags"></div>
+                            </div>
+                            <div class="keyword-box">
+                                <h4>句子2关键词:</h4>
+                                <div id="keywords2" class="keyword-tags"></div>
+                            </div>
+                            <div class="keyword-box">
+                                <h4>共同关键词:</h4>
+                                <div id="common-keywords" class="keyword-tags"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="similarity-tab" class="tab-pane">
+                <div class="section">
+                    <h2>相似度查询 - 找相似句子</h2>
+                    <div class="input-row">
+                        <label>目标句子:</label>
+                        <textarea id="target-sentence" placeholder="请输入目标句子..." rows="2"></textarea>
+                    </div>
+                    
+                    <div class="input-row">
+                        <label>候选句子列表 (每行一个句子):</label>
+                        <textarea id="candidate-sentences" placeholder="请输入候选句子，每行一个...
+
+例如:
+我喜欢吃苹果
+我爱吃水果
+他喜欢运动
+..." rows="10"></textarea>
+                    </div>
+                    
+                    <div class="param-row">
+                        <label>返回结果数量:</label>
+                        <input type="number" id="topn-count" value="10" min="1" max="50">
+                    </div>
+                    
+                    <button id="find-similar-btn" class="btn btn-primary">查找相似句子</button>
+                    
+                    <div id="similar-results" class="result-container" style="display: none;">
+                        <h3>查询结果</h3>
+                        <div class="result-info">
+                            <span>候选句子总数: <span id="total-candidates">0</span></span>
+                        </div>
+                        <div id="similar-list" class="similar-list"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="keywords-tab" class="tab-pane">
+                <div class="section">
+                    <h2>关键词提取</h2>
+                    <div class="input-row">
+                        <label>输入文本:</label>
+                        <textarea id="keyword-text" placeholder="请输入要提取关键词的文本..." rows="6"></textarea>
+                    </div>
+                    <div class="param-row">
+                        <label>提取关键词数量:</label>
+                        <input type="number" id="keyword-count" value="5" min="1" max="20">
+                    </div>
+                    <button id="extract-keywords-btn" class="btn btn-primary">提取关键词</button>
+                    
+                    <div id="keywords-result" class="result-container" style="display: none;">
+                        <h3>提取结果</h3>
+                        <div id="extracted-keywords" class="extracted-keywords"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="words-tab" class="tab-pane">
+                <div class="section">
+                    <h2>相似词查询 (基于Word2Vec模型)</h2>
+                    <p class="hint">需要先训练Word2Vec模型才能使用此功能</p>
+                    <div class="input-row">
+                        <label>输入词语:</label>
+                        <input type="text" id="word-input" placeholder="请输入一个词语...">
+                    </div>
+                    <div class="param-row">
+                        <label>返回相似词数量:</label>
+                        <input type="number" id="similar-word-count" value="10" min="1" max="20">
+                    </div>
+                    <button id="find-similar-words-btn" class="btn btn-primary">查找相似词</button>
+                    
+                    <div id="similar-words-result" class="result-container" style="display: none;">
+                        <h3>相似词列表</h3>
+                        <div id="similar-words-list" class="similar-words-list"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p>NLP自然语言理解系统 - Word2Vec训练与相似度匹配</p>
+        </footer>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
